@@ -169,7 +169,7 @@ function drop(){clearTimeout(timer);from=null;if(!drag)return;
  [...document.querySelectorAll(`#list .item[data-g="${drag.dataset.g}"]`)].forEach((r,n)=>{const x=items.find(i=>i.id===r.dataset.id);if(x)x.ord=n});drag=null;save();render()}
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 document.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
-let mode=null;const act={수정:i=>open(i,i.id),복사:i=>open(nextCopy(i,1),null)};
+let mode=null;const act={수정:i=>open(i,i.id),복사:i=>open(nextCopy(i,0),null)};
 function chosen(name){const i=items.find(i=>i.id===picked&&i.y===year);if(i)return act[name](i);view='list';render();mode=name;ask(`[${name}]\n확인을 누른 뒤 ${name}할 일정을 누르세요.`)}
 $('#editBtn').onclick=()=>chosen('수정');$('#copyBtn').onclick=()=>chosen('복사');
 function calendar(box){const bar=el('div','cbar'),go=n=>{const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth();render()};
