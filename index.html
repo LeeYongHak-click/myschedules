@@ -230,7 +230,11 @@ function jump(m){view='list';render();const mm=pad(m),ym=`${year}-${mm}`;
  if(!t){const i=sorted().find(i=>key(i)&&key(i).slice(0,7)<=ym&&(i.end||i.target||i.start).slice(0,7)>=ym);
   t=i?document.querySelector(`.item[data-id="${i.id}"]`):[...document.querySelectorAll('h2[data-m]')].find(h=>h.dataset.m>mm)}
  t?.scrollIntoView()}
-function render(){draw();for(const m of document.querySelectorAll('#list .meta')){const r=m.clientWidth/m.scrollWidth;if(r<1)m.style.fontSize=parseFloat(getComputedStyle(m).fontSize)*r*.97+'px'}setTimeout(sync)}
+// 메인/서브 각각 마지막에 본 년도 기억 (달력에서 넘겨 본 년도는 제외)
+let lastView='list';
+function loadYear(){let v=0;try{v=Number(localStorage.getItem(DK+'-year'))}catch(e){}year=v||new Date().getFullYear()}
+function render(){if(view!=='cal'){if(lastView==='cal')loadYear();else try{localStorage.setItem(DK+'-year',year)}catch(e){}}
+ lastView=view;draw();for(const m of document.querySelectorAll('#list .meta')){const r=m.clientWidth/m.scrollWidth;if(r<1)m.style.fontSize=parseFloat(getComputedStyle(m).fontSize)*r*.97+'px'}setTimeout(sync)}
 function draw(){
  const now=new Date();$('#today').textContent=now.toLocaleDateString('ko-KR',{month:'long',day:'numeric'})+'\n('+now.toLocaleDateString('ko-KR',{weekday:'short'}).replace(/[()]/g,'')+')';
  $('#year').textContent=year+'년';const box=$('#list');box.textContent='';
@@ -374,7 +378,7 @@ function alarmDate(){const t=F.target.value,n=F.alarm.value;let text='';
   else{const[y,m,d]=t.split('-').map(Number);text='알람 시작일: '+new Date(y,m-1,d-Number(n)).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'short'})}}
  $('#alarmDate').textContent=text}
 $('#form').addEventListener('input',alarmDate);$('#form').addEventListener('change',alarmDate);
-function setSub(on){DK=on?KEY+'-sch':KEY;items=rd(DK);memos=rd(DK+'-memo');picked=null;mode=null;open_.clear();
+function setSub(on){DK=on?KEY+'-sch':KEY;items=rd(DK);memos=rd(DK+'-memo');picked=null;mode=null;open_.clear();if(view!=='cal')loadYear();
  $('#sch').classList.toggle('on',on);$('#sch').setAttribute('aria-pressed',on);$('header').classList.toggle('on',on);document.body.classList.toggle('sub',on);
  try{localStorage.setItem(KEY+'-sub',on?'1':'')}catch(e){}}
 $('#sch').onclick=()=>{setSub(DK===KEY);apply();render()};
@@ -382,7 +386,7 @@ const LINE='#ffb074';
 function setLine(c){$('#lineColor').value=c;document.documentElement.style.setProperty('--sl',c);try{localStorage.setItem(KEY+'-line',c)}catch(e){}}
 try{setLine(localStorage.getItem(KEY+'-line')||LINE)}catch(e){setLine(LINE)}
 $('#lineColor').oninput=e=>setLine(e.target.value);$('#reset').addEventListener('click',()=>setLine(LINE));
-try{if(localStorage.getItem(KEY+'-sub'))setSub(true)}catch(e){}
+loadYear();try{if(localStorage.getItem(KEY+'-sub'))setSub(true)}catch(e){}
 apply();render();addEventListener('resize',()=>{if(view!=='list')render()});
 const due=[...rd(KEY),...rd(KEY+'-sch').map(i=>({...i,text:'[스케쥴] '+i.text}))].filter(i=>!i.done&&i.target&&i.alarm!==''&&i.alarm!=null&&dday(i.target)<=Number(i.alarm))
  .sort((a,b)=>a.target.localeCompare(b.target));
