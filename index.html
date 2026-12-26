@@ -83,9 +83,17 @@ select{font:inherit;font-size:16px;color:inherit;background:var(--card);border:1
 label.pickrow input{width:18px!important;height:18px;flex:none;margin:0}label.pickrow span{flex:1;min-width:0;overflow-wrap:anywhere}button:disabled{opacity:.4}
 html,body{overscroll-behavior-y:contain}
 body.sub{--bg:#fff3b0;--card:#fff;--fg:#182326;--sub:#5c6668;--line:#d5dada;background:var(--bg);color:var(--fg)}body.sub dialog{--bg:#f3f5f4}
+#top{position:sticky;top:0;z-index:4;background:var(--bg);padding-top:env(safe-area-inset-top);padding-bottom:4px}
+body{padding-top:0}header .row{gap:9px}
+.tools button.lift{transform:translateY(-3px) scale(1.12);background:#fff;color:#182326;border-color:#b9c3c3;box-shadow:0 4px 0 #8c9899,0 7px 10px #0006}
+.item.done{border-left-color:transparent!important}
+#list .item button.lock{align-self:center;display:flex;align-items:center;padding:1px 4px;background:#fff}
+body{--cbg:var(--cbm,var(--card));--cfg:var(--cfm,var(--fg))}body.sub{--cbg:var(--cbs,#f2f2f2);--cfg:var(--cfs,var(--fg))}
+.day,.yr section{background:var(--cbg);color:var(--cfg)}
+#sch{box-shadow:none}#sch.on{transform:translate(-1px,-2px);box-shadow:4px 4px 0 #8a3200,5px 7px 10px #0006}
 </style></head><body>
-<header><span id="today"></span><button id="sch" aria-pressed="false"></button><div class="row"><button id="prev" aria-label="이전 연도">◀</button><h1 id="year"></h1><button id="next" aria-label="다음 연도">▶</button></div><div class="tools"><button id="editBtn" aria-label="수정">✏️</button><button id="copyBtn" aria-label="복사">📋</button><button id="gear" aria-label="설정">⚙️</button></div></header>
-<nav><button id="add" class="pri">＋입력</button><button id="copyYear">1년복사</button><button id="backup">백업</button><button id="restore">복원</button><button id="calBtn">📅달력</button><button id="allBtn">전체보기</button></nav>
+<div id="top"><header><span id="today"></span><button id="sch" aria-pressed="false"></button><div class="row"><button id="prev" aria-label="이전 연도">◀</button><h1 id="year"></h1><button id="next" aria-label="다음 연도">▶</button></div><div class="tools"><button id="editBtn" aria-label="수정">✏️</button><button id="copyBtn" aria-label="복사"><svg viewBox="0 0 24 24" width="1.3em" height="1.3em" aria-hidden="true" style="vertical-align:middle"><g transform="translate(1 1.5)"><rect width="16" height="19" rx="2" fill="#b9773f" stroke="#7a4a22"/><rect x="2" y="3" width="12" height="14" fill="#fff"/><rect x="4.5" y="-1" width="7" height="4.5" rx="1.2" fill="#9aa4aa" stroke="#5f6a70"/><path d="M4 8h8M4 11h8M4 14h6" stroke="#8a959b" fill="none"/></g><g transform="translate(7 4.5)"><rect width="16" height="19" rx="2" fill="#b9773f" stroke="#7a4a22"/><rect x="2" y="3" width="12" height="14" fill="#fff"/><rect x="4.5" y="-1" width="7" height="4.5" rx="1.2" fill="#9aa4aa" stroke="#5f6a70"/><path d="M4 8h8M4 11h8M4 14h6" stroke="#8a959b" fill="none"/></g></svg></button><button id="gear" aria-label="설정">⚙️</button></div></header>
+<nav><button id="add" class="pri">＋입력</button><button id="copyYear">1년복사</button><button id="backup">백업</button><button id="restore">복원</button><button id="calBtn">📅달력</button><button id="allBtn">전체보기</button></nav></div>
 <dialog id="setDlg"><b>설정</b>
 <label>전체 글자·아이콘 배율 <span id="v_scale"></span><input type="range" id="s_scale" min="-100" max="100" step="1"></label>
 <label>목표일 글자 크기 <span id="v_tg"></span><input type="range" id="s_tg" min="-100" max="100" step="1"></label>
@@ -98,6 +106,8 @@ body.sub{--bg:#fff3b0;--card:#fff;--fg:#182326;--sub:#5c6668;--line:#d5dada;back
 <label>달(月) 사이 간격 <span id="v_mg"></span><input type="range" id="s_mg" min="-100" max="100" step="1"></label>
 <label>스와이프 밀기 거리 (작을수록 짧게) <span id="v_swp"></span><input type="range" id="s_swp" min="-100" max="100" step="1"></label>
 <label>서브 스케쥴 달력·전체보기 줄 색상 <input type="color" id="lineColor"></label>
+<label>메인 달력·전체보기 내용 바탕색 <input type="color" id="bgMain"></label>
+<label>서브 달력·전체보기 내용 바탕색 <input type="color" id="bgSub"></label>
 <label>자동 백업 폴더 <span id="dirInfo">지정 안 함</span></label><div class="row"><button id="dirPick">폴더 지정</button><button id="dirOff">해제</button></div>
 <div class="row" style="margin-top:12px"><button id="reset">기본값</button><button id="setClose" class="pri">닫기</button></div></dialog>
 <input id="file" type="file" accept=".json,application/json" hidden>
@@ -166,7 +176,9 @@ function card(i){const row=el('div','item'+(i.done?' done':'')+(i.id===picked?' 
   if(i.target)m.append(`${i.target} (${label(dday(i.target))})`);
   if(i.start||i.end)m.append(el('span','per',`기간 ${i.start||''} ~ ${i.end||''}`));body.append(m)}
  row.append(chk,body);
- if(i.done)row.append(btn(open_.has(i.id)?'🔓':'🔒','잠금',()=>{open_.has(i.id)?open_.delete(i.id):open_.add(i.id);render()}));
+ if(i.done){const un=open_.has(i.id),lk=btn('',un?'잠금 풀림':'잠김',()=>{un?open_.delete(i.id):open_.add(i.id);render()});
+  lk.className='lock'+(un?' un':'');lk.setAttribute('aria-pressed',un);
+  lk.innerHTML=`<svg viewBox="0 0 24 24" width="1.6em" height="1.6em" aria-hidden="true"><path d="${un?'M12 11V7a4.5 4.5 0 0 1 9 0v2':'M7 11V7.5a5 5 0 0 1 10 0V11'}" fill="none" stroke="#8d989e" stroke-width="2.8" stroke-linecap="round"/><rect x="${un?2:4}" y="10.5" width="16" height="12" rx="2.5" fill="#f6b31b" stroke="#b97d00"/><circle cx="${un?10:12}" cy="15.5" r="1.8" fill="#6b4700"/><path d="M${un?10:12} 16v3" stroke="#6b4700" stroke-width="1.8"/></svg>`;row.append(lk)}
  row.onclick=e=>{if(dragged||e.target.closest('input,button'))return;if(mode){const n=mode;mode=null;picked=i.id;render();return act[n](i)}picked=picked===i.id?null:i.id;render()};
  row.oncontextmenu=e=>e.preventDefault();
  row.onpointerdown=e=>{dragged=false;if(e.target.closest('input,button'))return;from=[e.clientX,e.clientY];clearTimeout(timer);
@@ -184,7 +196,7 @@ function chosen(name){const i=items.find(i=>i.id===picked&&i.y===year);if(i)retu
 $('#editBtn').onclick=()=>chosen('수정');$('#copyBtn').onclick=()=>chosen('복사');
 function calendar(box){try{localStorage.setItem(KEY+'-cal',JSON.stringify([year,month]))}catch(e){}
  const bar=el('div','cbar'),go=n=>{const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth();render()};
- const mid=el('div','mid');mid.append(btn('◀','이전 달',()=>go(-1)),el('b','',`${month+1}월`),btn('▶','다음 달',()=>go(1)));bar.append(btn('취소','취소',home),mid);
+ const mid=el('div','mid');mid.append(btn('◀','이전 달',()=>go(-1)),el('b','',`${month+1}월`),btn('▶','다음 달',()=>go(1)));bar.append(el('span'),mid);
  const grid=el('div','grid'),ym=`${year}-${pad(month+1)}`,last=new Date(year,month+1,0).getDate();
  [...'일월화수목금토'].forEach((w,k)=>grid.append(el('b',dowc(k),w)));
  const lead=new Date(year,month,1).getDay(),out=(n,k)=>{const c=el('div','day');c.append(el('b','out '+dowc(k),String(n)));grid.append(c)};
@@ -224,7 +236,7 @@ function overview(box){const grid=el('div','yr'),list=sorted();
    const t=i.target?.startsWith(ym);if(!t&&!(a&&a<=ym&&z>=ym))continue;
    const d=t?i.target:i.start||i.end;const line=el('div',i.done?'strike':'');line.append(el('span','',d.startsWith(ym)?String(Number(d.slice(8))):'↳'),el('span','',(t?'★':'')+i.text));line.style.color=i.color;s.append(line)}
   s.onclick=()=>jump(m);grid.append(s)}
- const none=list.filter(i=>!key(i)).length,bar=el('div','row');bar.append(btn('취소','취소',home));if(none)bar.append(btn(`날짜 미정 ${none}건`,'날짜 미정',()=>jump(99)));
+ const none=list.filter(i=>!key(i)).length,bar=el('div','row');if(none)bar.append(btn(`날짜 미정 ${none}건`,'날짜 미정',()=>jump(99)));
  box.append(bar,grid);scrollTo(0,0);grid.style.height=Math.max(240,innerHeight-grid.getBoundingClientRect().top-4)+'px';
  for(const c of grid.children){let z=1;while(c.scrollHeight>c.clientHeight&&z>.4){z-=.05;c.style.fontSize=z+'em'}}}
 function home(){mode=null;view='list';for(const d of document.querySelectorAll('dialog[open]'))d.close();render()}
@@ -237,7 +249,8 @@ function jump(m){view='list';render();const mm=pad(m),ym=`${year}-${mm}`;
 let lastView='list';
 function loadYear(){let v=0;try{v=Number(localStorage.getItem(DK+'-year'))}catch(e){}year=v||new Date().getFullYear()}
 function render(){if(view!=='cal'){if(lastView==='cal')loadYear();else try{localStorage.setItem(DK+'-year',year)}catch(e){}}
- lastView=view;draw();for(const m of document.querySelectorAll('#list .meta')){const r=m.clientWidth/m.scrollWidth;if(r<1)m.style.fontSize=parseFloat(getComputedStyle(m).fontSize)*r*.97+'px'}setTimeout(sync)}
+ lastView=view;draw();
+ const sel=view==='list'&&items.some(i=>i.id===picked&&i.y===year);for(const q of['#editBtn','#copyBtn'])$(q).classList.toggle('lift',sel);for(const m of document.querySelectorAll('#list .meta')){const r=m.clientWidth/m.scrollWidth;if(r<1)m.style.fontSize=parseFloat(getComputedStyle(m).fontSize)*r*.97+'px'}setTimeout(sync)}
 function draw(){
  const now=new Date();$('#today').textContent=now.toLocaleDateString('ko-KR',{month:'long',day:'numeric'})+'\n('+now.toLocaleDateString('ko-KR',{weekday:'short'}).replace(/[()]/g,'')+')';
  $('#year').textContent=year+'년';const box=$('#list');box.textContent='';
@@ -393,6 +406,15 @@ try{setLine(localStorage.getItem(KEY+'-line')||LINE)}catch(e){setLine(LINE)}
 $('#lineColor').oninput=e=>setLine(e.target.value);$('#reset').addEventListener('click',()=>setLine(LINE));
 loadYear();try{if(localStorage.getItem(KEY+'-sub'))setSub(true)}catch(e){}
 apply();render();addEventListener('resize',()=>{if(view!=='list')render()});
+// 달력·전체보기 내용 바탕색 (메인/서브)
+for(const[id,k,v,def]of[['#bgMain','-bg-main','m',''],['#bgSub','-bg-sub','s','#f2f2f2']]){
+ const put=c=>{const st=document.documentElement.style;$(id).value=c||def||(matchMedia('(prefers-color-scheme:dark)').matches?'#1c2426':'#ffffff');
+  if(!c){st.removeProperty('--cb'+v);st.removeProperty('--cf'+v);return}
+  const n=parseInt(c.slice(1),16),lum=.299*(n>>16)+.587*(n>>8&255)+.114*(n&255);
+  st.setProperty('--cb'+v,c);st.setProperty('--cf'+v,lum>140?'#182326':'#e8eeee')};
+ let c='';try{c=localStorage.getItem(KEY+k)||''}catch(e){}put(c);
+ $(id).oninput=e=>{put(e.target.value);try{localStorage.setItem(KEY+k,e.target.value)}catch(x){}};
+ $('#reset').addEventListener('click',()=>{put('');try{localStorage.removeItem(KEY+k)}catch(x){}})}
 const due=[...rd(KEY),...rd(KEY+'-sch').map(i=>({...i,text:'[스케쥴] '+i.text}))].filter(i=>!i.done&&i.target&&i.alarm!==''&&i.alarm!=null&&dday(i.target)<=Number(i.alarm))
  .sort((a,b)=>a.target.localeCompare(b.target));
 if(due.length)ask('🔔 목표일 알림\n\n'+due.map(i=>`${label(dday(i.target))}  ${i.text} (${i.target})`).join('\n'));
