@@ -42,7 +42,7 @@ header{display:grid;grid-template-columns:1fr auto 1fr;gap:4px}header .row{gap:4
 h1{white-space:nowrap}#prev,#next{font-size:.5em;padding:.3em .5em}.tools{display:flex;gap:3px;justify-content:flex-end}.tools button{padding:.3em .4em}
 nav{flex-wrap:nowrap;gap:2px}nav button{flex:1 1 0;min-width:0;font-size:.85em;padding:.6em 0}
 .item{align-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.item input{width:calc(.78em*var(--ck,1));height:calc(.78em*var(--ck,1));margin:0}.item.picked{outline:2px solid var(--ac)}.item.drag{opacity:.6;box-shadow:0 4px 12px #0006}
+.item input{width:calc(.47em*var(--ck,1));height:calc(.47em*var(--ck,1));margin:0}.item.picked{outline:2px solid var(--ac)}.item.drag{opacity:.6;box-shadow:0 4px 12px #0006}
 .meta{white-space:nowrap;overflow:hidden}
 .yr div{display:grid;grid-template-columns:1.6em minmax(0,1fr);column-gap:2px;font-size:calc(.85em*var(--yr,1));line-height:1.25}
 
@@ -72,6 +72,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding-inl
 #sch{background:#8a9496;border-color:#6b7476;box-shadow:inset 0 2px 5px #0006}#sch::after{content:'메인 스케쥴'}
 #sch.on{background:#e65100;border-color:#a63a00;box-shadow:0 0 0 3px #ffb74d,0 3px 7px #0007}#sch.on::after{content:'서브 스케쥴'}
 body.sub .grid{background:var(--sl)}body.sub .yr section{border-color:var(--sl)}body.sub .grid>b{background:var(--card)}
+#list h2{margin-top:calc(var(--mg,1)*22px + max(0,var(--gap,1) - 1)*25px)}#list h2:first-child{margin-top:4px}
+select{font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+#pick .row{margin-top:8px}.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px;text-align:center;font-size:15px}
+#pick .days button{padding:8px 0;font-size:15px}.days button.sun{color:#d64545}.days button.sat{color:#2f6fe0}.days button:disabled{opacity:.25}
 </style></head><body>
 <header><span id="today"></span><button id="sch" aria-pressed="false"></button><div class="row"><button id="prev" aria-label="이전 연도">◀</button><h1 id="year"></h1><button id="next" aria-label="다음 연도">▶</button></div><div class="tools"><button id="editBtn" aria-label="수정">✏️</button><button id="copyBtn" aria-label="복사">📋</button><button id="gear" aria-label="설정">⚙️</button></div></header>
 <nav><button id="add" class="pri">＋입력</button><button id="copyYear">1년복사</button><button id="backup">백업</button><button id="restore">복원</button><button id="calBtn">📅달력</button><button id="allBtn">전체보기</button></nav>
@@ -83,6 +87,7 @@ body.sub .grid{background:var(--sl)}body.sub .yr section{border-color:var(--sl)}
 <label>체크 아이콘 크기 <span id="v_ck"></span><input type="range" id="s_ck" min="-100" max="100" step="1"></label>
 <label>달력 글자 크기 <span id="v_cal"></span><input type="range" id="s_cal" min="-100" max="100" step="1"></label>
 <label>일정 위아래 여백 <span id="v_gap"></span><input type="range" id="s_gap" min="-150" max="150" step="1"></label>
+<label>달(月) 사이 간격 <span id="v_mg"></span><input type="range" id="s_mg" min="-100" max="100" step="1"></label>
 <label>서브 스케쥴 달력·전체보기 줄 색상 <input type="color" id="lineColor"></label>
 <label>자동 백업 폴더 <span id="dirInfo">지정 안 함</span></label><div class="row"><button id="dirPick">폴더 지정</button><button id="dirOff">해제</button></div>
 <div class="row" style="margin-top:12px"><button id="reset">기본값</button><button id="setClose" class="pri">닫기</button></div></dialog>
@@ -92,9 +97,9 @@ body.sub .grid{background:var(--sl)}body.sub .yr section{border-color:var(--sl)}
 
 <dialog id="edit"><form id="form"><b id="mode"></b>
 <label>내용<textarea name="text" rows="2" required></textarea></label>
-<div class="row dates"><label>시작일 (선택)<input type="date" name="start"></label>
-<label>종료일 (선택)<input type="date" name="end"></label></div>
-<label>목표일 (선택)<input type="date" name="target"></label>
+<div class="row dates"><label>시작일 (선택)<input type="text" name="start" class="pickd" readonly inputmode="none" placeholder="날짜 선택" aria-label="시작일"></label>
+<label>종료일 (선택)<input type="text" name="end" class="pickd" readonly inputmode="none" placeholder="날짜 선택" aria-label="종료일"></label></div>
+<label>목표일 (선택)<input type="text" name="target" class="pickd" readonly inputmode="none" placeholder="날짜 선택" aria-label="목표일"></label>
 <label>알림: 목표일 며칠 전부터 (비우면 알림 없음)<input type="number" name="alarm" min="0" max="365" inputmode="numeric"></label><div id="alarmDate" class="meta"></div>
 <label>강조 색상</label><div class="row" id="colors" style="justify-content:space-between"></div>
 <div class="row" style="margin-top:16px"><button type="button" id="del">삭제</button><button type="button" id="cancel">취소</button><button class="pri">저장</button></div>
@@ -126,12 +131,12 @@ const nextCopy=(i,n)=>({...i,id:uid(),y:i.y+n,start:shift(i.start,n),end:shift(i
 
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
 const pad=n=>String(n).padStart(2,'0');
-const DEF={scale:100,tg:100,pr:100,yr:100,ck:100,cal:100,gap:100};let set={...DEF},view='list',month=new Date().getMonth();
+const DEF={scale:100,tg:100,pr:100,yr:100,ck:100,cal:100,gap:100,mg:100};let set={...DEF},view='list',month=new Date().getMonth();
 try{set={...DEF,...JSON.parse(localStorage.getItem(KEY+'-set2')||'{}')}}catch(e){}
 const half=k=>k==='gap'?150:100;
 const toVal=(k,p)=>p>=0?100+2*p:100+2*Math.round(p*25/half(k));
 const toPos=(k,v)=>Math.round(v>=100?(v-100)/2:(v-100)/2*half(k)/25);
-function apply(){const r=document.documentElement.style;r.fontSize=6.4*set.scale/100+'px';r.setProperty('--tg',set.tg/100+'em');r.setProperty('--pr',.6*set.pr/100);r.setProperty('--yr',set.yr/100);r.setProperty('--ck',set.ck/100);r.setProperty('--cal',set.cal/100);r.setProperty('--gap',set.gap/100);
+function apply(){const r=document.documentElement.style;r.fontSize=6.4*set.scale/100+'px';r.setProperty('--tg',set.tg/100+'em');r.setProperty('--pr',.6*set.pr/100);r.setProperty('--yr',set.yr/100);r.setProperty('--ck',set.ck/100);r.setProperty('--cal',set.cal/100);r.setProperty('--gap',set.gap/100);r.setProperty('--mg',set.mg/100);
  for(const k in DEF){$('#s_'+k).value=toPos(k,set[k]);$('#v_'+k).textContent=set[k]+'%'}
  try{localStorage.setItem(KEY+'-set2',JSON.stringify(set))}catch(e){}
  if($('#list').childElementCount)render()}
@@ -232,7 +237,24 @@ for(const[id,v]of[['#calBtn','cal'],['#allBtn','all']])$(id).onclick=()=>{view=v
 const F=$('#form').elements;
 function limit(){for(const n of['end','target']){F[n].min=F.start.value;if(F.start.value&&F[n].value&&F[n].value<F.start.value)F[n].value=F.start.value}}
 F.start.onchange=limit;
-for(const n of['end','target'])F[n].onpointerdown=()=>{if(!F[n].value&&F.start.value)F[n].value=F.start.value};
+// 년·월을 바로 고르는 날짜 선택창
+const PK=el('dialog');PK.id='pick';document.body.append(PK);
+function pickDate(input){const now=new Date(),min=input.name==='start'?'':F.start.value;
+ let[y,m]=(input.value||F.start.value||`${year}-${pad(now.getMonth()+1)}-01`).split('-').map(Number);
+ const done=v=>{input.value=v;PK.close();for(const t of['input','change'])input.dispatchEvent(new Event(t,{bubbles:true}))};
+ function show(){PK.textContent='';PK.append(el('b','',input.getAttribute('aria-label')+' 선택'));
+  const top=el('div','row'),ys=el('select'),ms=el('select');ys.setAttribute('aria-label','년도');ms.setAttribute('aria-label','월');
+  for(let v=Math.min(y,now.getFullYear()-10);v<=Math.max(y,now.getFullYear()+20);v++)ys.add(new Option(v+'년',v,false,v===y));
+  for(let v=1;v<=12;v++)ms.add(new Option(v+'월',v,false,v===m));
+  ys.onchange=()=>{y=Number(ys.value);show()};ms.onchange=()=>{m=Number(ms.value);show()};top.append(ys,ms);
+  const g=el('div','days');[...'일월화수목금토'].forEach((w,k)=>g.append(el('b',dowc(k),w)));
+  for(let k=new Date(y,m-1,1).getDay();k>0;k--)g.append(el('span'));
+  for(let n=1,last=new Date(y,m,0).getDate();n<=last;n++){const d=`${y}-${pad(m)}-${pad(n)}`;
+   const b=el('button',d===input.value?'pri':dowc(new Date(y,m-1,n).getDay()),String(n));b.type='button';b.disabled=!!min&&d<min;b.onclick=()=>done(d);g.append(b)}
+  const bottom=el('div','row'),clr=el('button','','지우기'),no=el('button','','취소');clr.onclick=()=>done('');no.onclick=()=>PK.close();bottom.append(clr,no);
+  PK.append(top,g,bottom)}
+ show();PK.showModal()}
+for(const n of['start','end','target'])F[n].onclick=()=>pickDate(F[n]);
 function paint(){const box=$('#colors');box.textContent='';
  for(const c of COLORS){const b=el('button','sw'+(c===color?' sel':''));b.type='button';b.style.background=c;b.setAttribute('aria-label','색상');b.onclick=()=>{color=c;paint()};box.append(b)}
  const p=el('input',COLORS.includes(color)?'':'sel');p.type='color';p.value=color;p.onchange=()=>{color=p.value;paint()};box.append(p)}
