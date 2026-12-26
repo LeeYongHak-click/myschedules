@@ -84,6 +84,7 @@ body.sub .grid{background:var(--sl)}body.sub .yr section{border-color:var(--sl)}
 <label>달력 글자 크기 <span id="v_cal"></span><input type="range" id="s_cal" min="-100" max="100" step="1"></label>
 <label>일정 위아래 여백 <span id="v_gap"></span><input type="range" id="s_gap" min="-150" max="150" step="1"></label>
 <label>서브 스케쥴 달력·전체보기 줄 색상 <input type="color" id="lineColor"></label>
+<label>자동 백업 폴더 <span id="dirInfo">지정 안 함</span></label><div class="row"><button id="dirPick">폴더 지정</button><button id="dirOff">해제</button></div>
 <div class="row" style="margin-top:12px"><button id="reset">기본값</button><button id="setClose" class="pri">닫기</button></div></dialog>
 <input id="file" type="file" accept=".json,application/json" hidden>
 <main id="list"></main>
@@ -110,7 +111,7 @@ const COLORS=['#2f7f95','#d64545','#e58a1f','#3d8b50','#7b57b8','#1f5fbf','#c218
 let DK=KEY,items=[],year=new Date().getFullYear(),editId=null,color=COLORS[0],canSave=true;
 try{items=JSON.parse(localStorage.getItem(DK)||'[]')}catch(e){canSave=false}
 
-function save(){try{if(!canSave)throw 0;localStorage.setItem(DK,JSON.stringify(items))}catch(e){ask('저장할 수 없는 환경입니다. 설치한 앱에서 사용해 주세요.')}}
+function save(){try{if(!canSave)throw 0;localStorage.setItem(DK,JSON.stringify(items));auto()}catch(e){ask('저장할 수 없는 환경입니다. 설치한 앱에서 사용해 주세요.')}}
 function ask(text,ok){$('#msgText').textContent=text;$('#no').hidden=!ok;$('#msg').showModal();
  $('#yes').onclick=()=>{$('#msg').close();ok&&ok()};$('#no').onclick=()=>home()}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -188,7 +189,7 @@ function calendar(box){const bar=el('div','cbar'),go=n=>{const d=new Date(year,m
 const dowc=k=>k===0?'sun':k===6?'sat':'';
 let memos=[],mDay='',mId=null,dc='',tc='',held=false,hold;
 try{memos=JSON.parse(localStorage.getItem(DK+'-memo')||'[]')}catch(e){canSave=false}
-function saveMemo(){try{if(!canSave)throw 0;localStorage.setItem(DK+'-memo',JSON.stringify(memos))}catch(e){ask('저장할 수 없는 환경입니다.')}}
+function saveMemo(){try{if(!canSave)throw 0;localStorage.setItem(DK+'-memo',JSON.stringify(memos));auto()}catch(e){ask('저장할 수 없는 환경입니다.')}}
 function swatches(id,cur,set){const box=$(id);box.textContent='';for(const c of['',...COLORS]){const b=btn(c?'':'✕',c||'기본색',()=>{set(c);swatches(id,c,set)});
  b.type='button';b.className='sw'+(c===cur?' sel':'');b.style.flex='none';b.style.background=c;box.append(b)}}
 function memoForm(x){mId=x?.id||null;dc=x?.dc||'';tc=x?.tc||'';$('#memoText').value=x?.text||'';swatches('#dcs',dc,c=>dc=c);swatches('#tcs',tc,c=>tc=c)}
@@ -258,20 +259,62 @@ $('#copyYear').onclick=()=>{
  ask(`${year}년 일정 ${src.length}건을 ${year+1}년으로 복사할까요?\n(완료 체크는 해제됩니다)`,()=>{items.push(...src.map(i=>nextCopy(i,1)));year++;save();render()})};
 
 const rd=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){canSave=false;return[]}};
-$('#backup').onclick=()=>{const data={items:rd(KEY),memos:rd(KEY+'-memo'),sch:{items:rd(KEY+'-sch'),memos:rd(KEY+'-sch-memo')}};
- const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));
- a.download=`일정백업_${new Date().toLocaleDateString('sv')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-$('#restore').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- try{const raw=JSON.parse(await f.text()),main=Array.isArray(raw)?{items:raw}:raw,sch=raw.sch||{};
+const backupData=()=>({items:rd(KEY),memos:rd(KEY+'-memo'),sch:{items:rd(KEY+'-sch'),memos:rd(KEY+'-sch-memo')}});
+const backupText=()=>JSON.stringify(backupData(),null,1);
+const today=()=>new Date().toLocaleDateString('sv');
+const LATEST='일정백업_최신.json',RW={mode:'readwrite'};
+let dir=null,queue=Promise.resolve(),warned=false;
+// 선택한 폴더는 IndexedDB 에 기억
+function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open(KEY+'-fs',1);
+ o.onupgradeneeded=()=>o.result.createObjectStore('s');o.onerror=()=>no(o.error);
+ o.onsuccess=()=>{const db=o.result,t=db.transaction('s',mode),r=fn(t.objectStore('s'));
+  t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=()=>{db.close();no(t.error)}}})}
+function info(){$('#dirInfo').textContent=dir?dir.name:'showDirectoryPicker'in window?'지정 안 함':'(이 브라우저는 지원 안 함)'}
+info();
+idb('readonly',s=>s.get('dir')).then(h=>{dir=h||null;info()}).catch(()=>{});
+async function allowed(){if(!dir)return false;
+ if(await dir.queryPermission(RW)==='granted')return true;
+ try{return await dir.requestPermission(RW)==='granted'}catch(e){return false}}
+async function write(name,text){const w=await(await dir.getFileHandle(name,{create:true})).createWritable();await w.write(text);await w.close()}
+async function read(){return(await(await dir.getFileHandle(LATEST)).getFile()).text()}
+const hasData=d=>d.items.length+d.memos.length+d.sch.items.length+d.sch.memos.length>0;
+function auto(){if(!dir)return queue;
+ const permit=allowed();
+ return queue=queue.then(async()=>{try{
+   if(!await permit)throw 0;
+   if(!hasData(backupData()))return true;
+   const text=backupText();await write(LATEST,text);await write(`일정백업_${today()}.json`,text);warned=false;return true
+  }catch(e){if(!warned){warned=true;ask('자동 백업을 하지 못했습니다.\n설정 ⚙️ 에서 백업 폴더를 다시 지정해 주세요.')}return false}})}
+$('#dirPick').onclick=async()=>{
+ if(!('showDirectoryPicker'in window))return ask('이 브라우저는 폴더 지정을 지원하지 않습니다.\n[백업] 버튼을 사용해 주세요.');
+ try{const h=await showDirectoryPicker({id:'plan-backup',mode:'readwrite',startIn:'documents'});
+  dir=h;warned=false;
+  let prev=null;try{prev=await read()}catch(e){if(e.name!=='NotFoundError')throw e}
+  // 기존 백업은 덮어쓰기 전에 따로 보관
+  if(prev)await write(`일정백업_보관_${Date.now()}.json`,prev);
+  await idb('readwrite',s=>s.put(h,'dir'));info();$('#setDlg').close();
+  if(prev)importText(prev);else{await auto();ask(`백업 폴더를 지정했습니다: ${h.name}`)}
+ }catch(e){if(e.name!=='AbortError'){dir=null;info();ask('폴더를 사용할 수 없습니다. 새 폴더를 만들어 선택해 주세요.')}}};
+$('#dirOff').onclick=()=>{dir=null;info();idb('readwrite',s=>s.delete('dir')).catch(()=>{})};
+$('#backup').onclick=async()=>{
+ if(dir){if(!hasData(backupData()))return ask('백업할 내용이 없습니다.');
+  if(await auto())ask(`${dir.name} 폴더에 백업했습니다.`);return}
+ const a=el('a');a.href=URL.createObjectURL(new Blob([backupText()],{type:'application/json'}));
+ a.download=`일정백업_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+function importText(text){
+ try{const raw=JSON.parse(text),main=Array.isArray(raw)?{items:raw}:raw,sch=raw.sch||{};
   const date=d=>/^\d{4}-\d{2}-\d{2}$/.test(d),ok=d=>d===''||date(d);
   const parts=[[KEY,main.items],[KEY+'-sch',sch.items||[]]],notes=[[KEY+'-memo',main.memos||[]],[KEY+'-sch-memo',sch.memos||[]]];
   if(!parts.every(([,a])=>a.every(i=>i.id&&typeof i.text==='string'&&Number.isInteger(i.y)&&[i.start,i.end,i.target].every(ok))))throw 0;
   if(!notes.every(([,a])=>a.every(x=>x.id&&typeof x.text==='string'&&date(x.d))))throw 0;
   ask(`일정 ${parts[0][1].length+parts[1][1].length}건을 불러올까요?\n같은 일정은 백업 내용으로 바뀝니다.`,()=>{
    try{for(const[k,a]of[...parts,...notes]){const m=new Map(rd(k).map(x=>[x.id,x]));a.forEach(x=>m.set(x.id,x));if(!canSave)throw 0;localStorage.setItem(k,JSON.stringify([...m.values()]))}}catch(err){return ask('저장하지 못했습니다.')}
-   items=rd(DK);memos=rd(DK+'-memo');render()})
- }catch(err){ask('올바른 백업 파일이 아닙니다.')}};
+   items=rd(DK);memos=rd(DK+'-memo');render();auto()})
+ }catch(err){ask('올바른 백업 파일이 아닙니다.')}}
+$('#restore').onclick=async()=>{if(!dir)return $('#file').click();
+ try{if(!await allowed())throw 0;importText(await read())}
+ catch(e){ask('지정한 폴더에서 백업을 읽지 못했습니다.\n파일을 직접 선택할까요?',()=>$('#file').click())}};
+$('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text())};
 
 // 뒤로가기: 팝업·달력·전체보기에서 메인으로
 let leaving=false;
