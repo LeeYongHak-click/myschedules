@@ -96,6 +96,7 @@ body.sub{--bg:#fff3b0;--card:#fff;--fg:#182326;--sub:#5c6668;--line:#d5dada;back
 <label>메인 스케쥴 위아래 여백 <span id="v_gap"></span><input type="range" id="s_gap" min="-150" max="150" step="1"></label>
 <label>서브 스케쥴 위아래 여백 <span id="v_gs"></span><input type="range" id="s_gs" min="-150" max="150" step="1"></label>
 <label>달(月) 사이 간격 <span id="v_mg"></span><input type="range" id="s_mg" min="-100" max="100" step="1"></label>
+<label>스와이프 밀기 거리 (작을수록 짧게) <span id="v_swp"></span><input type="range" id="s_swp" min="-100" max="100" step="1"></label>
 <label>서브 스케쥴 달력·전체보기 줄 색상 <input type="color" id="lineColor"></label>
 <label>자동 백업 폴더 <span id="dirInfo">지정 안 함</span></label><div class="row"><button id="dirPick">폴더 지정</button><button id="dirOff">해제</button></div>
 <div class="row" style="margin-top:12px"><button id="reset">기본값</button><button id="setClose" class="pri">닫기</button></div></dialog>
@@ -140,7 +141,7 @@ const nextCopy=(i,n)=>({...i,id:uid(),y:i.y+n,start:shift(i.start,n),end:shift(i
 
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e}
 const pad=n=>String(n).padStart(2,'0');
-const DEF={scale:100,tg:100,pr:100,yr:100,ck:100,cal:100,gap:100,gs:100,mg:100};let set={...DEF},view='list',month=new Date().getMonth();
+const DEF={scale:100,tg:100,pr:100,yr:100,ck:100,cal:100,gap:100,gs:100,mg:100,swp:100};let set={...DEF},view='list',month=new Date().getMonth();
 try{const v=JSON.parse(localStorage.getItem(KEY+'-set2')||'{}');set={...DEF,...v};if(v.gs==null)set.gs=set.gap}catch(e){}
 const half=k=>k==='gap'||k==='gs'?150:100;
 const toVal=(k,p)=>p>=0?100+2*p:100+2*Math.round(p*25/half(k));
@@ -373,7 +374,7 @@ let sw=null;
 addEventListener('touchstart',e=>{dragged=false;sw=e.touches.length===1&&!document.querySelector('dialog[open]')?[e.touches[0].clientX,e.touches[0].clientY,scrollY<=0]:null},{passive:true});
 addEventListener('touchend',e=>{if(!sw||drag||dragged){sw=null;return}const x=e.changedTouches[0].clientX-sw[0],y=e.changedTouches[0].clientY-sw[1],top=sw[2];sw=null;
  // 맨 위에서 아래로 길게 밀기: 메인 ↔ 서브
- if(top&&y>Math.min(220,innerHeight*.3)&&y>2*Math.abs(x)){mode=null;$('#sch').click();return}
+ if(top&&y>Math.min(165,innerHeight*.225)*set.swp/100&&y>2*Math.abs(x)){mode=null;$('#sch').click();return}
  if(Math.abs(x)>70&&Math.abs(x)>2*Math.abs(y)){const n=x>0?-1:1;if(view==='cal'){const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth()}else year+=n;picked=null;render()}},{passive:true});
 function goToday(){const t=new Date();year=t.getFullYear();month=t.getMonth();picked=null;render()}
 $('#today').onclick=goToday;
