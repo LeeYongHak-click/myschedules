@@ -81,6 +81,7 @@ select{font:inherit;font-size:16px;color:inherit;background:var(--card);border:1
 #pick{max-height:calc(100dvh - 12px)}
 #copyList{max-height:55dvh;overflow:auto;margin-top:8px}label.pickrow{display:flex;gap:8px;align-items:center;margin:0;padding:8px 4px;border-bottom:1px solid var(--line);font-size:15px}
 label.pickrow input{width:18px!important;height:18px;flex:none;margin:0}label.pickrow span{flex:1;min-width:0;overflow-wrap:anywhere}button:disabled{opacity:.4}
+html,body{overscroll-behavior-y:contain}
 </style></head><body>
 <header><span id="today"></span><button id="sch" aria-pressed="false"></button><div class="row"><button id="prev" aria-label="이전 연도">◀</button><h1 id="year"></h1><button id="next" aria-label="다음 연도">▶</button></div><div class="tools"><button id="editBtn" aria-label="수정">✏️</button><button id="copyBtn" aria-label="복사">📋</button><button id="gear" aria-label="설정">⚙️</button></div></header>
 <nav><button id="add" class="pri">＋입력</button><button id="copyYear">1년복사</button><button id="backup">백업</button><button id="restore">복원</button><button id="calBtn">📅달력</button><button id="allBtn">전체보기</button></nav>
@@ -368,8 +369,10 @@ for(const d of document.querySelectorAll('dialog')){new MutationObserver(()=>set
 $('#cancel').onclick=home;
 // 좌우로 밀기: 오른쪽=작년, 왼쪽=내년
 let sw=null;
-addEventListener('touchstart',e=>{dragged=false;sw=e.touches.length===1&&!document.querySelector('dialog[open]')?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
-addEventListener('touchend',e=>{if(!sw||drag||dragged){sw=null;return}const x=e.changedTouches[0].clientX-sw[0],y=e.changedTouches[0].clientY-sw[1];sw=null;
+addEventListener('touchstart',e=>{dragged=false;sw=e.touches.length===1&&!document.querySelector('dialog[open]')?[e.touches[0].clientX,e.touches[0].clientY,scrollY<=0]:null},{passive:true});
+addEventListener('touchend',e=>{if(!sw||drag||dragged){sw=null;return}const x=e.changedTouches[0].clientX-sw[0],y=e.changedTouches[0].clientY-sw[1],top=sw[2];sw=null;
+ // 맨 위에서 아래로 길게 밀기: 메인 ↔ 서브
+ if(top&&y>Math.min(220,innerHeight*.3)&&y>2*Math.abs(x)){mode=null;$('#sch').click();return}
  if(Math.abs(x)>70&&Math.abs(x)>2*Math.abs(y)){const n=x>0?-1:1;if(view==='cal'){const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth()}else year+=n;picked=null;render()}},{passive:true});
 function goToday(){const t=new Date();year=t.getFullYear();month=t.getMonth();picked=null;render()}
 $('#today').onclick=goToday;
