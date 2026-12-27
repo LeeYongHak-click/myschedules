@@ -272,12 +272,16 @@ function header(){const k=cur();$('#year').textContent=year+'년';
 function activate(k){if(!split||k===cur())return;S[cur()]=grab();put(k);mode=null;header();
  try{localStorage.setItem(KEY+'-sub',k?'1':'')}catch(e){}}
 PANES.forEach((q,k)=>{for(const t of['pointerdown','touchstart','click'])q.addEventListener(t,()=>activate(k),{capture:true,passive:true})});
+// 분할 화면의 목록 스크롤 위치 기억
+const scrKey=n=>KEY+'-scroll'+n;
+PANES.forEach((q,n)=>q.addEventListener('scroll',()=>{if(!split||(n===cur()?view:S[n]?.view)!=='list')return;
+ try{localStorage.setItem(scrKey(n),Math.round(q.scrollTop))}catch(e){}},{passive:true}));
 function render(){if(!split){renderOne();header();setTimeout(sync);return}
  const k=cur();S[k]=grab();const L=$('#list');
  if(PANES[0].parentNode!==L){L.textContent='';L.append(...PANES)}
  scrollTo(0,0);L.style.height=Math.max(260,innerHeight-L.getBoundingClientRect().top-4)+'px';
- PANES.forEach((q,n)=>{put(n);items=rd(DK);memos=rd(DK+'-memo');const top=q.scrollTop;
-  box0=q;q.style.setProperty('--gap',(n?set.gs:set.gap)/100);renderOne();if(view==='list')q.scrollTop=top;S[n]=grab()});
+ PANES.forEach((q,n)=>{put(n);items=rd(DK);memos=rd(DK+'-memo');
+  box0=q;q.style.setProperty('--gap',(n?set.gs:set.gap)/100);renderOne();if(view==='list')try{q.scrollTop=Number(localStorage.getItem(scrKey(n)))||0}catch(e){}S[n]=grab()});
  box0=null;put(k);header();setTimeout(sync)}
 function toggleSplit(on){if(on===split)return;const k=cur();mode=null;
  if(on){S[k]=grab();const o=1-k;DK=o?KEY+'-sch':KEY;loadYear();
