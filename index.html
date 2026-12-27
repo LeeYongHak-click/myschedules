@@ -91,9 +91,17 @@ body{padding-top:0}header .row{gap:9px}
 body{--cbg:var(--cbm,var(--card));--cfg:var(--cfm,var(--fg))}body.sub{--cbg:var(--cbs,#f2f2f2);--cfg:var(--cfs,var(--fg))}
 .day,.yr section{background:var(--cbg);color:var(--cfg)}
 #sch{box-shadow:none}#sch.on{transform:translate(-1px,-2px);box-shadow:4px 4px 0 #8a3200,5px 7px 10px #0006}
+#winBtn.up{transform:translate(-1px,-2px);background:var(--card);box-shadow:4px 4px 0 #6b7778,5px 7px 10px #0006;font-weight:800}
+body.split{padding-bottom:0;min-height:0;overflow:hidden}
+body.split #list{display:flex;flex-direction:column;gap:4px}
+.pane{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:2px 3px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.pane.main{--cbg:var(--cbm,var(--card));--cfg:var(--cfm,var(--fg))}
+.pane.sub{--bg:#fff3b0;--card:#fff;--fg:#182326;--sub:#5c6668;--line:#d5dada;--cbg:var(--cbs,#f2f2f2);--cfg:var(--cfs,var(--fg))}
+.pane.act{border-color:var(--ac)}.pane .cbar{margin:.1em 0}
+.pane.sub .grid{background:var(--sl)}.pane.sub .yr section{border-color:var(--sl)}.pane.sub .grid>b{background:var(--card)}
 </style></head><body>
 <div id="top"><header><span id="today"></span><button id="sch" aria-pressed="false"></button><div class="row"><button id="prev" aria-label="이전 연도">◀</button><h1 id="year"></h1><button id="next" aria-label="다음 연도">▶</button></div><div class="tools"><button id="editBtn" aria-label="수정">✏️</button><button id="copyBtn" aria-label="복사"><svg viewBox="0 0 24 24" width="1.3em" height="1.3em" aria-hidden="true" style="vertical-align:middle"><g transform="translate(1 1.5)"><rect width="16" height="19" rx="2" fill="#b9773f" stroke="#7a4a22"/><rect x="2" y="3" width="12" height="14" fill="#fff"/><rect x="4.5" y="-1" width="7" height="4.5" rx="1.2" fill="#9aa4aa" stroke="#5f6a70"/><path d="M4 8h8M4 11h8M4 14h6" stroke="#8a959b" fill="none"/></g><g transform="translate(7 4.5)"><rect width="16" height="19" rx="2" fill="#b9773f" stroke="#7a4a22"/><rect x="2" y="3" width="12" height="14" fill="#fff"/><rect x="4.5" y="-1" width="7" height="4.5" rx="1.2" fill="#9aa4aa" stroke="#5f6a70"/><path d="M4 8h8M4 11h8M4 14h6" stroke="#8a959b" fill="none"/></g></svg></button><button id="gear" aria-label="설정">⚙️</button></div></header>
-<nav><button id="add" class="pri">＋입력</button><button id="copyYear">1년복사</button><button id="backup">백업</button><button id="restore">복원</button><button id="calBtn">📅달력</button><button id="allBtn">전체보기</button></nav></div>
+<nav><button id="add" class="pri">＋입력</button><button id="copyYear">1년복사</button><button id="backup">백업</button><button id="restore">복원</button><button id="calBtn">📅달력</button><button id="allBtn">전체보기</button><button id="winBtn" aria-pressed="false">윈도우</button></nav></div>
 <dialog id="setDlg"><b>설정</b>
 <label>전체 글자·아이콘 배율 <span id="v_scale"></span><input type="range" id="s_scale" min="-100" max="100" step="1"></label>
 <label>목표일 글자 크기 <span id="v_tg"></span><input type="range" id="s_tg" min="-100" max="100" step="1"></label>
@@ -186,9 +194,9 @@ function card(i){const row=el('div','item'+(i.done?' done':'')+(i.id===picked?' 
  return row}
 addEventListener('pointermove',e=>{if(!drag){if(from&&Math.hypot(e.clientX-from[0],e.clientY-from[1])>10)clearTimeout(timer);return}
  const o=document.elementFromPoint(e.clientX,e.clientY)?.closest('.item');
- if(!o||o===drag||o.dataset.g!==drag.dataset.g)return;const r=o.getBoundingClientRect();o[e.clientY<r.top+r.height/2?'before':'after'](drag)});
+ if(!o||o===drag||o.parentElement!==drag.parentElement||o.dataset.g!==drag.dataset.g)return;const r=o.getBoundingClientRect();o[e.clientY<r.top+r.height/2?'before':'after'](drag)});
 function drop(){clearTimeout(timer);from=null;if(!drag)return;
- [...document.querySelectorAll(`#list .item[data-g="${drag.dataset.g}"]`)].forEach((r,n)=>{const x=items.find(i=>i.id===r.dataset.id);if(x)x.ord=n});drag=null;save();render()}
+ [...drag.parentElement.querySelectorAll(`.item[data-g="${drag.dataset.g}"]`)].forEach((r,n)=>{const x=items.find(i=>i.id===r.dataset.id);if(x)x.ord=n});drag=null;save();render()}
 addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
 document.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
 let mode=null;const act={수정:i=>open(i,i.id),복사:i=>open(nextCopy(i,0),null)};
@@ -212,7 +220,7 @@ function calendar(box){try{localStorage.setItem(KEY+'-cal',JSON.stringify([year,
  for(let k=(lead+last)%7,n=1;k&&k<7;k++)out(n++,k);
  box.append(bar,grid);scrollTo(0,0);
  const weeks=Math.ceil((new Date(year,month,1).getDay()+last)/7);grid.style.gridTemplateRows=`auto repeat(${weeks},minmax(0,1fr))`;
- grid.style.height=Math.max(220,innerHeight-grid.getBoundingClientRect().top-6)+'px';
+ grid.style.height=Math.max(box0?130:220,(box0?box0.getBoundingClientRect().bottom:innerHeight)-grid.getBoundingClientRect().top-6)+'px';
  for(const c of grid.querySelectorAll('.day')){let z=1;while(c.scrollHeight>c.clientHeight&&z>.6){z-=.05;c.style.fontSize=z+'em'}}}
 const dowc=k=>k===0?'sun':k===6?'sat':'';
 let memos=[],mDay='',mId=null,dc='',tc='',held=false,hold;
@@ -237,23 +245,50 @@ function overview(box){const grid=el('div','yr'),list=sorted();
    const d=t?i.target:i.start||i.end;const line=el('div',i.done?'strike':'');line.append(el('span','',d.startsWith(ym)?String(Number(d.slice(8))):'↳'),el('span','',(t?'★':'')+i.text));line.style.color=i.color;s.append(line)}
   s.onclick=()=>jump(m);grid.append(s)}
  const none=list.filter(i=>!key(i)).length,bar=el('div','row');if(none)bar.append(btn(`날짜 미정 ${none}건`,'날짜 미정',()=>jump(99)));
- box.append(bar,grid);scrollTo(0,0);grid.style.height=Math.max(240,innerHeight-grid.getBoundingClientRect().top-4)+'px';
+ box.append(bar,grid);scrollTo(0,0);grid.style.height=Math.max(box0?130:240,(box0?box0.getBoundingClientRect().bottom:innerHeight)-grid.getBoundingClientRect().top-4)+'px';
  for(const c of grid.children){let z=1;while(c.scrollHeight>c.clientHeight&&z>.4){z-=.05;c.style.fontSize=z+'em'}}}
-function home(){mode=null;view='list';for(const d of document.querySelectorAll('dialog[open]'))d.close();render()}
+function home(){mode=null;view='list';if(split&&S[1-cur()])S[1-cur()].view='list';for(const d of document.querySelectorAll('dialog[open]'))d.close();render()}
 function jump(m){view='list';render();const mm=pad(m),ym=`${year}-${mm}`;
- let t=document.querySelector(`h2[data-m="${mm}"]`);
+ const R=split?PANES[cur()]:document;let t=R.querySelector(`h2[data-m="${mm}"]`);
  if(!t){const i=sorted().find(i=>key(i)&&key(i).slice(0,7)<=ym&&(i.end||i.target||i.start).slice(0,7)>=ym);
-  t=i?document.querySelector(`.item[data-id="${i.id}"]`):[...document.querySelectorAll('h2[data-m]')].find(h=>h.dataset.m>mm)}
+  t=i?R.querySelector(`.item[data-id="${i.id}"]`):[...R.querySelectorAll('h2[data-m]')].find(h=>h.dataset.m>mm)}
  t?.scrollIntoView()}
 // 메인/서브 각각 마지막에 본 년도 기억 (달력에서 넘겨 본 년도는 제외)
 let lastView='list';
 function loadYear(){let v=0;try{v=Number(localStorage.getItem(DK+'-year'))}catch(e){}year=v||new Date().getFullYear()}
-function render(){if(view!=='cal'){if(lastView==='cal')loadYear();else try{localStorage.setItem(DK+'-year',year)}catch(e){}}
- lastView=view;draw();
- const sel=view==='list'&&items.some(i=>i.id===picked&&i.y===year);for(const q of['#editBtn','#copyBtn'])$(q).classList.toggle('lift',sel);for(const m of document.querySelectorAll('#list .meta')){const r=m.clientWidth/m.scrollWidth;if(r<1)m.style.fontSize=parseFloat(getComputedStyle(m).fontSize)*r*.97+'px'}setTimeout(sync)}
+function renderOne(){if(view!=='cal'){if(lastView==='cal')loadYear();else try{localStorage.setItem(DK+'-year',year)}catch(e){}}
+ lastView=view;draw();for(const m of document.querySelectorAll('#list .meta')){const r=m.clientWidth/m.scrollWidth;if(r<1)m.style.fontSize=parseFloat(getComputedStyle(m).fontSize)*r*.97+'px'}}
+// ── 윈도우: 위 메인 / 아래 서브. 터치한 쪽이 상단 버튼의 대상
+let split=false,box0=null;const S=[null,null],PANES=[el('div','pane main'),el('div','pane sub')];
+const cur=()=>DK===KEY?0:1;
+const grab=()=>({items,memos,year,month,view,picked,lastView});
+function put(k){DK=k?KEY+'-sch':KEY;({items,memos,year,month,view,picked,lastView}=S[k])}
+function header(){const k=cur();$('#year').textContent=year+'년';
+ $('#calBtn').className=view==='cal'?'on':'';$('#allBtn').className=view==='all'?'on':'';
+ $('#sch').classList.toggle('on',!!k);$('#sch').setAttribute('aria-pressed',!!k);$('header').classList.toggle('on',!!k);
+ document.body.classList.toggle('sub',!split&&!!k);
+ PANES.forEach((q,n)=>q.classList.toggle('act',n===k));
+ const sel=view==='list'&&items.some(i=>i.id===picked&&i.y===year);for(const q of['#editBtn','#copyBtn'])$(q).classList.toggle('lift',sel)}
+function activate(k){if(!split||k===cur())return;S[cur()]=grab();put(k);mode=null;header();
+ try{localStorage.setItem(KEY+'-sub',k?'1':'')}catch(e){}}
+PANES.forEach((q,k)=>{for(const t of['pointerdown','touchstart','click'])q.addEventListener(t,()=>activate(k),{capture:true,passive:true})});
+function render(){if(!split){renderOne();header();setTimeout(sync);return}
+ const k=cur();S[k]=grab();const L=$('#list');
+ if(PANES[0].parentNode!==L){L.textContent='';L.append(...PANES)}
+ scrollTo(0,0);L.style.height=Math.max(260,innerHeight-L.getBoundingClientRect().top-4)+'px';
+ PANES.forEach((q,n)=>{put(n);items=rd(DK);memos=rd(DK+'-memo');const top=q.scrollTop;
+  box0=q;q.style.setProperty('--gap',(n?set.gs:set.gap)/100);renderOne();if(view==='list')q.scrollTop=top;S[n]=grab()});
+ box0=null;put(k);header();setTimeout(sync)}
+function toggleSplit(on){if(on===split)return;const k=cur();mode=null;
+ if(on){S[k]=grab();const o=1-k;DK=o?KEY+'-sch':KEY;loadYear();
+  S[o]={items:rd(DK),memos:rd(DK+'-memo'),year,month:new Date().getMonth(),view:'list',picked:null,lastView:'list'};put(k)}
+ split=on;document.body.classList.toggle('split',on);$('#winBtn').className=on?'up':'';$('#winBtn').setAttribute('aria-pressed',on);
+ if(!on){const L=$('#list');L.textContent='';L.style.height=''}
+ try{localStorage.setItem(KEY+'-split',on?'1':'')}catch(e){}render()}
+$('#winBtn').onclick=()=>toggleSplit(!split);
 function draw(){
  const now=new Date();$('#today').textContent=now.toLocaleDateString('ko-KR',{month:'long',day:'numeric'})+'\n('+now.toLocaleDateString('ko-KR',{weekday:'short'}).replace(/[()]/g,'')+')';
- $('#year').textContent=year+'년';const box=$('#list');box.textContent='';
+ $('#year').textContent=year+'년';const box=box0||$('#list');box.textContent='';
  $('#calBtn').className=view==='cal'?'on':'';$('#allBtn').className=view==='all'?'on':'';
  if(view==='cal')return calendar(box);if(view==='all')return overview(box);
  const list=sorted();let g=null;
@@ -377,7 +412,7 @@ $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)i
 
 // 뒤로가기: 팝업·달력·전체보기에서 메인으로
 let leaving=false;
-function sync(){if(leaving)return;const busy=view!=='list'||mode||document.querySelector('dialog[open]');
+function sync(){if(leaving)return;const busy=view!=='list'||split&&S[1-cur()]?.view!=='list'||mode||document.querySelector('dialog[open]');
  if(busy&&!history.state?.g)history.pushState({g:1},'');else if(!busy&&history.state?.g){leaving=true;history.back()}}
 addEventListener('popstate',()=>{if(leaving){leaving=false;sync()}else home()});
 for(const d of document.querySelectorAll('dialog')){new MutationObserver(()=>setTimeout(sync)).observe(d,{attributeFilter:['open']});d.addEventListener('cancel',()=>setTimeout(home))}
@@ -387,7 +422,7 @@ let sw=null;
 addEventListener('touchstart',e=>{dragged=false;sw=e.touches.length===1&&!document.querySelector('dialog[open]')?[e.touches[0].clientX,e.touches[0].clientY,scrollY<=0]:null},{passive:true});
 addEventListener('touchend',e=>{if(!sw||drag||dragged){sw=null;return}const x=e.changedTouches[0].clientX-sw[0],y=e.changedTouches[0].clientY-sw[1],top=sw[2];sw=null;
  // 맨 위에서 아래로 길게 밀기: 메인 ↔ 서브
- if(top&&y>Math.min(165,innerHeight*.225)*set.swp/100&&y>2*Math.abs(x)){mode=null;$('#sch').click();return}
+ if(top&&!split&&y>Math.min(165,innerHeight*.225)*set.swp/100&&y>2*Math.abs(x)){mode=null;$('#sch').click();return}
  if(Math.abs(x)>70&&Math.abs(x)>2*Math.abs(y)){const n=x>0?-1:1;if(view==='cal'){const d=new Date(year,month+n,1);year=d.getFullYear();month=d.getMonth()}else year+=n;picked=null;render()}},{passive:true});
 function goToday(){const t=new Date();year=t.getFullYear();month=t.getMonth();picked=null;render()}
 $('#today').onclick=goToday;
@@ -399,13 +434,14 @@ $('#form').addEventListener('input',alarmDate);$('#form').addEventListener('chan
 function setSub(on){DK=on?KEY+'-sch':KEY;items=rd(DK);memos=rd(DK+'-memo');picked=null;mode=null;open_.clear();if(view!=='cal')loadYear();
  $('#sch').classList.toggle('on',on);$('#sch').setAttribute('aria-pressed',on);$('header').classList.toggle('on',on);document.body.classList.toggle('sub',on);
  try{localStorage.setItem(KEY+'-sub',on?'1':'')}catch(e){}}
-$('#sch').onclick=()=>{setSub(DK===KEY);apply();render()};
+$('#sch').onclick=()=>{if(split){activate(1-cur());return}setSub(DK===KEY);apply();render()};
 const LINE='#ffb074';
 function setLine(c){$('#lineColor').value=c;document.documentElement.style.setProperty('--sl',c);try{localStorage.setItem(KEY+'-line',c)}catch(e){}}
 try{setLine(localStorage.getItem(KEY+'-line')||LINE)}catch(e){setLine(LINE)}
 $('#lineColor').oninput=e=>setLine(e.target.value);$('#reset').addEventListener('click',()=>setLine(LINE));
 loadYear();try{if(localStorage.getItem(KEY+'-sub'))setSub(true)}catch(e){}
-apply();render();addEventListener('resize',()=>{if(view!=='list')render()});
+apply();render();try{if(localStorage.getItem(KEY+'-split'))toggleSplit(true)}catch(e){}
+addEventListener('resize',()=>{if(split||view!=='list')render()});
 // 달력·전체보기 내용 바탕색 (메인/서브)
 for(const[id,k,v,def]of[['#bgMain','-bg-main','m',''],['#bgSub','-bg-sub','s','#f2f2f2']]){
  const put=c=>{const st=document.documentElement.style;$(id).value=c||def||(matchMedia('(prefers-color-scheme:dark)').matches?'#1c2426':'#ffffff');
